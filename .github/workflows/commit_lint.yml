@@ -15,23 +15,23 @@ jobs:
   commit-lint:
     strategy:
       matrix:
-        node-version: [14.x]
-        os: [ ubuntu-20.04 ]
+        node-version: [26.15.1]
+        os: [ ubuntu-26.04 ]
     runs-on: ${{ matrix.os }}
     env:
       GOPRIVATE: github.com/mocachain
       GH_ACCESS_TOKEN: ${{ secrets.GH_ACCESS_SECRET }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Setup GitHub Token
         run: git config --global url.https://$GH_ACCESS_TOKEN@github.com/.insteadOf https://github.com/
-      - uses: actions/setup-node@v3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.npm
@@ -41,13 +41,17 @@ jobs:
             ${{ runner.os }}-node-
 
       - name: Install Deps
-        run: |
-          npm install -g commitlint-plugin-function-rules @commitlint/cli
-          npm install --save-dev commitlint-plugin-function-rules @commitlint/cli
+        run: npm install --no-save @commitlint/cli@21.3.0 @commitlint/config-conventional@21.3.0
 
-      - uses: wagoid/commitlint-github-action@v5
-        id: commitlint
-        env:
-          NODE_PATH: ${{ github.workspace }}/node_modules
-        with:
-          configFile: /github/workspace/.github/commitlint.config.js
+      - name: Lint PR commits
+        if: github.event_name == 'pull_request'
+        run: >-
+          npx commitlint
+          --extends @commitlint/config-conventional
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}
+          --verbose
+
+      - name: Lint pushed commit
+        if: github.event_name == 'push'
+        run: npx commitlint --extends @commitlint/config-conventional --last --verbose
